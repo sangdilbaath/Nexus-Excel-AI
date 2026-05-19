@@ -2,3 +2,6 @@ packages:
   - 'api-server'
   - 'nexus-app'
   - 'lib/**'
+
+catalog:
+  '@types/node': '^20.0.0'
