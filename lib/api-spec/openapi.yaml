@@ -1,0 +1,258 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: Nexus Excel AI API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: users
+    description: User management
+  - name: analyze
+    description: AI data analysis
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /users/register:
+    post:
+      operationId: registerUser
+      tags: [users]
+      summary: Register or retrieve a user by email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRegisterInput"
+      responses:
+        "200":
+          description: User found or created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{email}/plan:
+    post:
+      operationId: updateUserPlan
+      tags: [users]
+      summary: Update a user's subscription plan
+      parameters:
+        - name: email
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanInput"
+      responses:
+        "200":
+          description: Plan updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: User not found
+
+  /users/{email}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get user by email
+      parameters:
+        - name: email
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: User not found
+
+  /analyze:
+    post:
+      operationId: analyzeData
+      tags: [analyze]
+      summary: Analyze or transform spreadsheet data using AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeInput"
+      responses:
+        "200":
+          description: Analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyzeResult"
+        "400":
+          description: Bad request
+        "402":
+          description: Plan does not support this feature
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required: [status]
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        plan_type:
+          type: string
+          enum: [none, free_trial, basic, premium, pro]
+        trial_start_date:
+          type: ["string", "null"]
+        trial_expired:
+          type: boolean
+      required: [id, email, plan_type, trial_expired]
+
+    UserRegisterInput:
+      type: object
+      properties:
+        email:
+          type: string
+      required: [email]
+
+    PlanInput:
+      type: object
+      properties:
+        plan_type:
+          type: string
+          enum: [none, free_trial, basic, premium, pro]
+      required: [plan_type]
+
+    DataRow:
+      type: object
+      additionalProperties: true
+
+    ColumnInfo:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        nullCount:
+          type: integer
+        sample:
+          type: array
+          items: {}
+      required: [name, type, nullCount, sample]
+
+    ChartDataset:
+      type: object
+      properties:
+        label:
+          type: string
+        data:
+          type: array
+          items: {}
+        backgroundColor:
+          type: ["string", "null"]
+        borderColor:
+          type: ["string", "null"]
+      required: [label, data]
+
+    ChartConfig:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [bar, line, pie, doughnut, scatter]
+        title:
+          type: string
+        labels:
+          type: array
+          items:
+            type: string
+        datasets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChartDataset"
+      required: [type, title, labels, datasets]
+
+    AnalyzeInput:
+      type: object
+      properties:
+        fileContent:
+          type: string
+          description: Base64-encoded file content
+        fileName:
+          type: string
+          description: Original file name (determines CSV vs Excel parsing)
+        query:
+          type: string
+          description: Natural language command from the user
+        plan:
+          type: string
+          enum: [free_trial, basic, premium, pro]
+        apiKey:
+          type: string
+          description: User's Gemini API key
+        currentData:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataRow"
+          description: Current DataFrame state (rows already processed)
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColumnInfo"
+          description: Column metadata derived from the loaded file
+      required: [query, plan, apiKey, currentData, columns]
+
+    AnalyzeResult:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [transform, visualization, message]
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataRow"
+          description: Present when type is transform
+        chartConfig:
+          description: Present when type is visualization
+          allOf:
+            - $ref: "#/components/schemas/ChartConfig"
+        message:
+          type: string
+          description: Present when type is message or for any supplemental text
+      required: [type]
