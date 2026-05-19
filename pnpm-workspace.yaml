@@ -5,3 +5,4 @@ packages:
 
 catalog:
   '@types/node': '^20.0.0'
+  'drizzle-orm': '^0.30.0'
